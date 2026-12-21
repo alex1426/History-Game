@@ -60,7 +60,7 @@ func aim_dir() -> Vector2:
 
 
 func _physics_process(delta: float) -> void:
-	if GameState.dialogue_open or GameState.notebook_open or GameState.ended:
+	if GameState.notebook_open or GameState.ended:
 		velocity = Vector2.ZERO
 		move_and_slide()
 		_play_idle()
@@ -68,7 +68,16 @@ func _physics_process(delta: float) -> void:
 	var input := Vector2(
 		Input.get_axis("move_left", "move_right"),
 		Input.get_axis("move_up", "move_down")
-	) + GameState.touch_move
+	)
+	if Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT):
+		input.x -= 1.0
+	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT):
+		input.x += 1.0
+	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP):
+		input.y -= 1.0
+	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN):
+		input.y += 1.0
+	input += GameState.touch_move
 	if input.length() > 1.0:
 		input = input.normalized()
 	var running := Input.is_action_pressed("sprint") or GameState.touch_sprint

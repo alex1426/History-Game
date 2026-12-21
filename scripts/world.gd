@@ -1072,9 +1072,9 @@ func _start_from_title() -> void:
 		title_layer.visible = false
 	if hud_layer:
 		hud_layer.visible = true
-	if touch_ui and touch_ui.has_method("enable_for_game"):
-		touch_ui.enable_for_game()
 	_begin_year()
+	if touch_ui:
+		touch_ui.call_deferred("enable_for_game")
 
 
 func _toggle_title_help() -> void:
@@ -1156,8 +1156,8 @@ func _build_title() -> void:
 
 
 func _build_touch() -> void:
-	touch_ui = CanvasLayer.new()
-	touch_ui.set_script(preload("res://scripts/touch_controls.gd"))
+	var scr: GDScript = load("res://scripts/touch_controls.gd")
+	touch_ui = scr.new()
 	add_child(touch_ui)
 
 
