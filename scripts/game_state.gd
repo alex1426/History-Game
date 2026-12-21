@@ -16,6 +16,8 @@ var ended := false
 var left_spawn := false
 var entries: Array[Dictionary] = []
 var unlocked: Dictionary = {}
+var touch_move := Vector2.ZERO
+var touch_sprint := false
 
 const CATALOG := {
 	"causas": {
@@ -105,6 +107,8 @@ func reset_level() -> void:
 	dialogue_open = false
 	notebook_open = false
 	left_spawn = false
+	touch_move = Vector2.ZERO
+	touch_sprint = false
 	health = 3
 	ammo = 6 if bool(current().get("combat", false)) else 0
 	hud_changed.emit()

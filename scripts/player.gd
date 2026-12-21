@@ -51,6 +51,8 @@ func muzzle_global() -> Vector2:
 
 
 func aim_dir() -> Vector2:
+	if GameState.touch_move.length() > 0.2:
+		return GameState.touch_move.normalized()
 	var d := get_global_mouse_position() - global_position
 	if d.length() < 0.1:
 		return Vector2.RIGHT
@@ -66,16 +68,16 @@ func _physics_process(delta: float) -> void:
 	var input := Vector2(
 		Input.get_axis("move_left", "move_right"),
 		Input.get_axis("move_up", "move_down")
-	)
+	) + GameState.touch_move
 	if input.length() > 1.0:
 		input = input.normalized()
-	var running := Input.is_action_pressed("sprint")
+	var running := Input.is_action_pressed("sprint") or GameState.touch_sprint
 	var speed := RUN if running else WALK
 	velocity = input * speed
 	move_and_slide()
 	var combat: bool = GameState.current().get("combat", false)
 	if combat:
-		var dir := get_global_mouse_position() - global_position
+		var dir := aim_dir()
 		visual.flip_h = dir.x < 0.0
 		if weapon:
 			weapon.visible = true

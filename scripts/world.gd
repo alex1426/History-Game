@@ -44,6 +44,7 @@ var menu_btn: Button
 var title_layer: CanvasLayer
 var title_buttons: VBoxContainer
 var title_help: Panel
+var touch_ui: CanvasLayer
 
 func _ready() -> void:
 	randomize()
@@ -56,6 +57,7 @@ func _ready() -> void:
 	_build_notebook()
 	_build_end()
 	_build_title()
+	_build_touch()
 	GameState.hud_changed.connect(_refresh_hud)
 	GameState.notebook_changed.connect(_refresh_notebook)
 	GameState.objectives_changed.connect(_refresh_hud)
@@ -67,6 +69,8 @@ func _ready() -> void:
 		_show_title()
 	else:
 		_begin_year()
+		if touch_ui and touch_ui.has_method("enable_for_game"):
+			touch_ui.enable_for_game()
 
 
 func _ch() -> Dictionary:
@@ -767,8 +771,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(_delta: float) -> void:
 	var armed: bool = bool(_ch().get("combat", false))
 	if mira:
-		mira.visible = armed and not GameState.dialogue_open and not GameState.notebook_open and not GameState.ended
-		if mira.visible:
+		var show_mira := armed and not GameState.dialogue_open and not GameState.notebook_open and not GameState.ended and not DisplayServer.is_touchscreen_available()
+		mira.visible = show_mira
+		if show_mira:
 			mira.position = get_viewport().get_mouse_position()
 	_update_world_labels()
 	_try_spawn_refuge()
@@ -1056,6 +1061,8 @@ func _show_title() -> void:
 		title_buttons.visible = true
 	if title_help:
 		title_help.visible = false
+	if touch_ui and touch_ui.has_method("disable"):
+		touch_ui.disable()
 
 
 func _start_from_title() -> void:
@@ -1065,6 +1072,8 @@ func _start_from_title() -> void:
 		title_layer.visible = false
 	if hud_layer:
 		hud_layer.visible = true
+	if touch_ui and touch_ui.has_method("enable_for_game"):
+		touch_ui.enable_for_game()
 	_begin_year()
 
 
@@ -1136,7 +1145,7 @@ func _build_title() -> void:
 	body.position = Vector2(28, 24)
 	body.size = Vector2(544, 250)
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.text = "[b]Controles[/b]\n\n[b]WASD[/b]  moverse\n[b]Shift[/b]  correr\n[b]E[/b]  hablar / radio / volante\n[b]N[/b]  abrir el Cuaderno\n[b]Clic izquierdo[/b]  disparar (solo años de combate)\n[b]Mouse[/b]  apuntar\n\nMunición escasa. Huir cuenta. No dispares a civiles."
+	body.text = "[b]Controles[/b]\n\n[b]PC[/b]\nWASD moverse · Shift correr · E hablar · N cuaderno · clic disparar\n\n[b]Celular[/b]\nJoystick izquierdo para caminar. Botones: Hablar, Notas, Correr, Disparar.\nMejor en horizontal.\n\nMunición escasa. Huir cuenta. No dispares a civiles."
 	title_help.add_child(body)
 	var close := Button.new()
 	close.text = "Cerrar"
@@ -1144,6 +1153,12 @@ func _build_title() -> void:
 	close.size = Vector2(200, 36)
 	close.pressed.connect(_toggle_title_help)
 	title_help.add_child(close)
+
+
+func _build_touch() -> void:
+	touch_ui = CanvasLayer.new()
+	touch_ui.set_script(preload("res://scripts/touch_controls.gd"))
+	add_child(touch_ui)
 
 
 func _clear_quiz() -> void:
