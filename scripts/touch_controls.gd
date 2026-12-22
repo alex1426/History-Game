@@ -44,7 +44,8 @@ func _ready() -> void:
 	btn_shoot = _chip("Disparar")
 	btn_shoot.pressed.connect(_press_shoot)
 	btn_full = _chip("Pantalla completa")
-	btn_full.pressed.connect(_fullscreen)
+	btn_full.visible = false
+	btn_full.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _chip(t: String) -> Button:
@@ -82,8 +83,8 @@ func layout_in(r: Rect2) -> void:
 	btn_notas.position = Vector2(x, y)
 	btn_hablar.position = Vector2(x - 140, y)
 	btn_shoot.position = Vector2(x, y - 60)
-	btn_full.position = Vector2(r.position.x + 12, r.position.y + 56)
-	btn_full.size = Vector2(200, 44)
+	if btn_full:
+		btn_full.visible = false
 	_refresh_combat()
 
 
@@ -101,14 +102,20 @@ func _press_e() -> void:
 
 
 func _press_n() -> void:
-	if GameState.ended:
+	if GameState.ended or GameState.dialogue_open:
 		return
-	GameState.notebook_open = not GameState.notebook_open
 	var w := get_parent()
+	if GameState.notebook_open:
+		if w and w.has_method("_close_notebook"):
+			w._close_notebook()
+		return
+	GameState.notebook_open = true
 	if w:
-		w.notebook_layer.visible = GameState.notebook_open
+		w.notebook_layer.visible = true
 		if w.has_method("_refresh_notebook"):
 			w._refresh_notebook()
+		if w.has_method("_layout_notebook"):
+			w._layout_notebook()
 
 
 func _press_shoot() -> void:
@@ -141,7 +148,7 @@ func _process(_delta: float) -> void:
 	if btn_shoot:
 		btn_shoot.visible = visible and not freeze and bool(GameState.current().get("combat", false))
 	if btn_full:
-		btn_full.visible = visible and not GameState.dialogue_open and not GameState.at_title
+		btn_full.visible = false
 	if freeze:
 		set_process_input(false)
 		if held_joy:

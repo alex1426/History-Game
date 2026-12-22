@@ -27,6 +27,9 @@ var dialog_title: Label
 var choices_box: VBoxContainer
 var notebook_layer: CanvasLayer
 var notebook_list: RichTextLabel
+var notebook_dim: ColorRect
+var notebook_title: Label
+var notebook_close: Button
 var end_layer: CanvasLayer
 var end_text: RichTextLabel
 var quiz_index := 0
@@ -582,6 +585,7 @@ func _layout_hud() -> void:
 		hud_safe.position = r.position + Vector2(r.size.x - 560, r.size.y - 36)
 		hud_safe.add_theme_font_size_override("font_size", int(fs - 2))
 	_layout_dialog()
+	_layout_notebook()
 	_layout_orient()
 	if touch_ui and touch_ui.has_method("layout_in"):
 		touch_ui.layout_in(r)
@@ -714,23 +718,70 @@ func _build_orient() -> void:
 
 func _build_notebook() -> void:
 	notebook_layer = CanvasLayer.new()
-	notebook_layer.layer = 25
+	notebook_layer.layer = 190
 	notebook_layer.visible = false
 	add_child(notebook_layer)
-	var dim := ColorRect.new()
-	dim.color = Color(0.05, 0.04, 0.03, 0.92)
-	dim.size = Vector2(1280, 720)
-	notebook_layer.add_child(dim)
-	var t := Label.new()
-	t.text = "CUADERNO — línea de tiempo 1979–1992"
-	t.position = Vector2(80, 36)
-	t.add_theme_font_size_override("font_size", 24)
-	notebook_layer.add_child(t)
+	notebook_dim = ColorRect.new()
+	notebook_dim.color = Color(0.05, 0.04, 0.03, 0.94)
+	notebook_dim.size = Vector2(1280, 720)
+	notebook_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	notebook_dim.gui_input.connect(_on_notebook_dim_gui)
+	notebook_layer.add_child(notebook_dim)
+	notebook_title = Label.new()
+	notebook_title.text = "CUADERNO — línea de tiempo 1979–1992"
+	notebook_title.position = Vector2(80, 36)
+	notebook_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notebook_title.add_theme_font_size_override("font_size", 24)
+	notebook_layer.add_child(notebook_title)
 	notebook_list = RichTextLabel.new()
 	notebook_list.position = Vector2(80, 84)
-	notebook_list.size = Vector2(1120, 580)
+	notebook_list.size = Vector2(1120, 500)
 	notebook_list.bbcode_enabled = true
+	notebook_list.mouse_filter = Control.MOUSE_FILTER_STOP
 	notebook_layer.add_child(notebook_list)
+	notebook_close = Button.new()
+	notebook_close.text = "Cerrar y seguir"
+	notebook_close.custom_minimum_size = Vector2(280, 64)
+	notebook_close.add_theme_font_size_override("font_size", 22)
+	notebook_close.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	notebook_close.pressed.connect(_close_notebook)
+	notebook_close.button_down.connect(_close_notebook)
+	notebook_layer.add_child(notebook_close)
+
+
+func _layout_notebook() -> void:
+	var r := _play_rect()
+	if notebook_dim:
+		notebook_dim.position = r.position
+		notebook_dim.size = r.size
+	if notebook_title:
+		notebook_title.position = r.position + Vector2(20, 16)
+		notebook_title.size = Vector2(r.size.x - 40, 40)
+		notebook_title.add_theme_font_size_override("font_size", int(clampf(r.size.x / 36.0, 20, 28)))
+	if notebook_list:
+		notebook_list.position = r.position + Vector2(20, 64)
+		notebook_list.size = Vector2(r.size.x - 40, r.size.y - 150)
+	if notebook_close:
+		notebook_close.size = Vector2(minf(360, r.size.x - 40), 64)
+		notebook_close.position = Vector2(r.position.x + (r.size.x - notebook_close.size.x) * 0.5, r.end.y - 80)
+
+
+func _close_notebook() -> void:
+	GameState.notebook_open = false
+	if notebook_layer:
+		notebook_layer.visible = false
+
+
+func _on_notebook_dim_gui(event: InputEvent) -> void:
+	if not GameState.notebook_open:
+		return
+	var tap := false
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		tap = true
+	elif event is InputEventScreenTouch and event.pressed:
+		tap = true
+	if tap:
+		_close_notebook()
 
 
 func _build_end() -> void:
@@ -893,9 +944,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	if GameState.ended:
 		return
 	if event.is_action_pressed("notebook") and not GameState.dialogue_open:
-		GameState.notebook_open = not GameState.notebook_open
-		notebook_layer.visible = GameState.notebook_open
-		_refresh_notebook()
+		if GameState.notebook_open:
+			_close_notebook()
+		else:
+			GameState.notebook_open = true
+			notebook_layer.visible = true
+			_refresh_notebook()
+			_layout_notebook()
 		get_viewport().set_input_as_handled()
 		return
 	if GameState.dialogue_open or GameState.notebook_open:
