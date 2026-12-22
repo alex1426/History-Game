@@ -705,7 +705,7 @@ func _build_orient() -> void:
 	orient_layer.add_child(lab)
 	var b := Button.new()
 	b.name = "Full"
-	b.text = "Pantalla completa"
+	b.text = "Seguir (girar el celular)"
 	b.pressed.connect(_go_fullscreen)
 	orient_layer.add_child(b)
 	var tip := Label.new()
@@ -718,52 +718,60 @@ func _build_orient() -> void:
 
 func _build_notebook() -> void:
 	notebook_layer = CanvasLayer.new()
-	notebook_layer.layer = 190
+	notebook_layer.layer = 250
 	notebook_layer.visible = false
 	add_child(notebook_layer)
+	var root := Control.new()
+	root.name = "Root"
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	notebook_layer.add_child(root)
 	notebook_dim = ColorRect.new()
 	notebook_dim.color = Color(0.05, 0.04, 0.03, 0.94)
-	notebook_dim.size = Vector2(1280, 720)
+	notebook_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	notebook_dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	notebook_dim.gui_input.connect(_on_notebook_dim_gui)
-	notebook_layer.add_child(notebook_dim)
-	notebook_title = Label.new()
-	notebook_title.text = "CUADERNO — línea de tiempo 1979–1992"
-	notebook_title.position = Vector2(80, 36)
-	notebook_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	notebook_title.add_theme_font_size_override("font_size", 24)
-	notebook_layer.add_child(notebook_title)
-	notebook_list = RichTextLabel.new()
-	notebook_list.position = Vector2(80, 84)
-	notebook_list.size = Vector2(1120, 500)
-	notebook_list.bbcode_enabled = true
-	notebook_list.mouse_filter = Control.MOUSE_FILTER_STOP
-	notebook_layer.add_child(notebook_list)
+	root.add_child(notebook_dim)
 	notebook_close = Button.new()
-	notebook_close.text = "Cerrar y seguir"
-	notebook_close.custom_minimum_size = Vector2(280, 64)
-	notebook_close.add_theme_font_size_override("font_size", 22)
+	notebook_close.text = "Cerrar notas"
 	notebook_close.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	notebook_close.focus_mode = Control.FOCUS_NONE
+	notebook_close.mouse_filter = Control.MOUSE_FILTER_STOP
+	notebook_close.add_theme_font_size_override("font_size", 22)
+	notebook_close.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	notebook_close.anchor_left = 0.0
+	notebook_close.anchor_right = 1.0
+	notebook_close.offset_left = 16
+	notebook_close.offset_right = -16
+	notebook_close.offset_top = 10
+	notebook_close.offset_bottom = 78
 	notebook_close.pressed.connect(_close_notebook)
 	notebook_close.button_down.connect(_close_notebook)
-	notebook_layer.add_child(notebook_close)
+	root.add_child(notebook_close)
+	notebook_title = Label.new()
+	notebook_title.text = "CUADERNO — 1979–1992"
+	notebook_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notebook_title.add_theme_font_size_override("font_size", 20)
+	notebook_title.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	notebook_title.offset_left = 20
+	notebook_title.offset_right = -20
+	notebook_title.offset_top = 86
+	notebook_title.offset_bottom = 120
+	root.add_child(notebook_title)
+	notebook_list = RichTextLabel.new()
+	notebook_list.bbcode_enabled = true
+	notebook_list.mouse_filter = Control.MOUSE_FILTER_STOP
+	notebook_list.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	notebook_list.offset_left = 20
+	notebook_list.offset_right = -20
+	notebook_list.offset_top = 128
+	notebook_list.offset_bottom = -20
+	root.add_child(notebook_list)
 
 
 func _layout_notebook() -> void:
-	var r := _play_rect()
-	if notebook_dim:
-		notebook_dim.position = r.position
-		notebook_dim.size = r.size
-	if notebook_title:
-		notebook_title.position = r.position + Vector2(20, 16)
-		notebook_title.size = Vector2(r.size.x - 40, 40)
-		notebook_title.add_theme_font_size_override("font_size", int(clampf(r.size.x / 36.0, 20, 28)))
-	if notebook_list:
-		notebook_list.position = r.position + Vector2(20, 64)
-		notebook_list.size = Vector2(r.size.x - 40, r.size.y - 150)
 	if notebook_close:
-		notebook_close.size = Vector2(minf(360, r.size.x - 40), 64)
-		notebook_close.position = Vector2(r.position.x + (r.size.x - notebook_close.size.x) * 0.5, r.end.y - 80)
+		notebook_close.visible = true
+		notebook_close.z_index = 30
 
 
 func _close_notebook() -> void:
@@ -851,7 +859,10 @@ func _refresh_hud() -> void:
 			hp_fill.color = Color(0.82, 0.28, 0.22)
 	else:
 		hud_ammo.text = "Sin arma"
-	hud_notes.text = "Fichas: %d   N cuaderno" % GameState.entries.size()
+	if DisplayServer.is_touchscreen_available():
+		hud_notes.text = "Fichas: %d" % GameState.entries.size()
+	else:
+		hud_notes.text = "Fichas: %d   N cuaderno" % GameState.entries.size()
 	var bb := "[b]Misiones[/b]\n[i]%s[/i]\n\n" % str(ch.subtitle)
 	for o in ch.objectives:
 		var ok := GameState.has_flag(str(o.id))
@@ -970,6 +981,8 @@ func _process(_delta: float) -> void:
 		hud_obj.visible = not GameState.dialogue_open and not GameState.ended
 	if hud_hint:
 		hud_hint.visible = not GameState.dialogue_open
+	if GameState.notebook_open:
+		_layout_notebook()
 	var armed: bool = bool(_ch().get("combat", false))
 	if mira:
 		var show_mira := armed and not GameState.dialogue_open and not GameState.notebook_open and not GameState.ended and not DisplayServer.is_touchscreen_available()
@@ -1281,7 +1294,10 @@ func _to_menu() -> void:
 
 func _begin_year() -> void:
 	var ch: Dictionary = GameState.current()
-	_open_dialog("%s — %s" % [ch.year, ch.title], str(ch.intro), [{"text": "Salir a la calle", "fn": "_close_dialog"}], "ui")
+	var how := "\n\nTocá y arrastrá en el mapa para caminar. Acercate a alguien y tocá Hablar. Notas abre el cuaderno (Cerrar notas para volver)."
+	if not DisplayServer.is_touchscreen_available():
+		how = "\n\nWASD caminar · E hablar · N cuaderno"
+	_open_dialog("%s — %s" % [ch.year, ch.title], str(ch.intro) + how, [{"text": "Salir a la calle", "fn": "_close_dialog"}], "ui")
 
 
 func _show_title() -> void:
@@ -1381,7 +1397,7 @@ func _build_title() -> void:
 	body.position = Vector2(28, 24)
 	body.size = Vector2(544, 250)
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body.text = "[b]Controles[/b]\n\n[b]PC[/b]\nWASD moverse · Shift correr · E hablar · N cuaderno · clic disparar\n\n[b]Celular[/b]\nJoystick izquierdo para caminar. Botones: Hablar, Notas, Correr, Disparar.\nMejor en horizontal.\n\nMunición escasa. Huir cuenta. No dispares a civiles."
+	body.text = "[b]Controles[/b]\n\n[b]Celular[/b]\nTocá y arrastrá en el mapa para caminar.\nHablar: tocá a una persona o el botón Hablar.\nNotas: cuaderno. Cerrar notas para volver.\nDisparar solo si hay arma.\nPoné el teléfono en horizontal.\n\n[b]PC[/b]\nWASD moverse · Shift correr · E hablar · N cuaderno · clic disparar\n\nMunición escasa. Huir cuenta. No dispares a civiles."
 	title_help.add_child(body)
 	var close := Button.new()
 	close.text = "Cerrar"

@@ -11,7 +11,6 @@ var knob: ColorRect
 var btn_hablar: Button
 var btn_notas: Button
 var btn_shoot: Button
-var btn_full: Button
 var hint: Label
 const R := 70.0
 
@@ -43,9 +42,6 @@ func _ready() -> void:
 	btn_notas.pressed.connect(_press_n)
 	btn_shoot = _chip("Disparar")
 	btn_shoot.pressed.connect(_press_shoot)
-	btn_full = _chip("Pantalla completa")
-	btn_full.visible = false
-	btn_full.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func _chip(t: String) -> Button:
@@ -83,8 +79,6 @@ func layout_in(r: Rect2) -> void:
 	btn_notas.position = Vector2(x, y)
 	btn_hablar.position = Vector2(x - 140, y)
 	btn_shoot.position = Vector2(x, y - 60)
-	if btn_full:
-		btn_full.visible = false
 	_refresh_combat()
 
 
@@ -131,7 +125,7 @@ func _fullscreen() -> void:
 
 
 func _on_gui_button(pos: Vector2) -> bool:
-	for b in [btn_hablar, btn_notas, btn_shoot, btn_full]:
+	for b in [btn_hablar, btn_notas, btn_shoot]:
 		if b and b.visible and Rect2(b.position, b.size).has_point(pos):
 			return true
 	return false
@@ -144,11 +138,10 @@ func _process(_delta: float) -> void:
 	if btn_hablar:
 		btn_hablar.visible = visible and not freeze
 	if btn_notas:
-		btn_notas.visible = visible and not freeze
+		btn_notas.visible = visible and not GameState.dialogue_open and not GameState.at_title and not GameState.ended
+		btn_notas.text = "Cerrar" if GameState.notebook_open else "Notas"
 	if btn_shoot:
 		btn_shoot.visible = visible and not freeze and bool(GameState.current().get("combat", false))
-	if btn_full:
-		btn_full.visible = false
 	if freeze:
 		set_process_input(false)
 		if held_joy:

@@ -50,7 +50,7 @@ func _ready() -> void:
 	body.bbcode_enabled = true
 	body.position = Vector2(28, 24)
 	body.size = Vector2(544, 250)
-	body.text = "[b]Controles[/b]\n\n[b]PC[/b]\nWASD moverse · Shift correr · E hablar · N cuaderno · clic disparar\n\n[b]Celular[/b]\nJoystick izquierdo. Botones Hablar, Notas, Correr y Disparar. Mejor en horizontal.\n\nMunición escasa. Huir cuenta. No dispares a civiles."
+	body.text = "[b]Controles[/b]\n\n[b]Celular[/b]\nTocá y arrastrá en el mapa para caminar.\nHablar: tocá a una persona o el botón Hablar.\nNotas: cuaderno. Cerrar notas para volver.\nDisparar solo si hay arma.\nPoné el teléfono en horizontal.\n\n[b]PC[/b]\nWASD moverse · Shift correr · E hablar · N cuaderno · clic disparar\n\nMunición escasa. Huir cuenta. No dispares a civiles."
 	panel_ctrl.add_child(body)
 	var close := Button.new()
 	close.text = "Cerrar"

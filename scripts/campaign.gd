@@ -24,7 +24,7 @@ static func all() -> Array:
 			"day": true,
 			"combat": false,
 			"spawn": Vector2(1200, 520),
-			"intro": "San Salvador, 1979. Sos Elena. Hay huelga, miedo y volantes. Nadie te pide un fusil: te piden que entiendas qué está pasando.\n\nPC: WASD para caminar · E hablar · N cuaderno\nCelular: arrastrá el círculo MOVER (abajo a la izquierda).\nCompletá las misiones del año para seguir.",
+			"intro": "San Salvador, 1979. Sos Elena. Hay huelga, miedo y volantes. Nadie te pide un fusil: te piden que entiendas qué está pasando. Completá las misiones del año para seguir.",
 			"objectives": [
 				{"id": "talk_tia", "text": "Hablá con tu tía sobre la polarización"},
 				{"id": "talk_rosa", "text": "Escuchá rumores en la pulpería"},
