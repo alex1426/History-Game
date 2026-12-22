@@ -60,7 +60,7 @@ func aim_dir() -> Vector2:
 
 
 func _physics_process(delta: float) -> void:
-	if GameState.notebook_open or GameState.ended:
+	if GameState.notebook_open or GameState.ended or GameState.dialogue_open:
 		velocity = Vector2.ZERO
 		move_and_slide()
 		_play_idle()

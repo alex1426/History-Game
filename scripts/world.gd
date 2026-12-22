@@ -589,12 +589,14 @@ func _layout_hud() -> void:
 
 func _build_dialog() -> void:
 	dialog_layer = CanvasLayer.new()
-	dialog_layer.layer = 20
+	dialog_layer.layer = 85
 	dialog_layer.visible = false
 	add_child(dialog_layer)
 	dialog_dim = ColorRect.new()
 	dialog_dim.color = Color(0, 0, 0, 0.45)
 	dialog_dim.size = Vector2(1280, 720)
+	dialog_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dialog_dim.gui_input.connect(_on_dialog_dim_gui)
 	dialog_layer.add_child(dialog_dim)
 	dialog_panel = ColorRect.new()
 	dialog_panel.color = Color(0.1, 0.09, 0.08, 0.95)
@@ -636,8 +638,8 @@ func _layout_dialog() -> void:
 		dialog_text.size = Vector2(dialog_panel.size.x - 32, dialog_panel.size.y - 110)
 		dialog_text.add_theme_font_size_override("normal_font_size", int(fs))
 	if choices_box and dialog_panel:
-		choices_box.position = dialog_panel.position + Vector2(16, dialog_panel.size.y - 58)
-		choices_box.size = Vector2(dialog_panel.size.x - 32, 50)
+		choices_box.position = dialog_panel.position + Vector2(16, dialog_panel.size.y - 72)
+		choices_box.size = Vector2(dialog_panel.size.x - 32, 64)
 
 
 func _layout_orient() -> void:
@@ -1115,13 +1117,30 @@ func _open_dialog(title: String, body: String, choices: Array, sfx_id: String = 
 	for i in choices.size():
 		var b := Button.new()
 		b.text = str(i + 1) + ". " + choices[i].text
+		b.custom_minimum_size = Vector2(280, 56)
+		b.add_theme_font_size_override("font_size", 20)
 		b.pressed.connect(Callable(self, str(choices[i].fn)))
 		choices_box.add_child(b)
+
+
+func _on_dialog_dim_gui(event: InputEvent) -> void:
+	if not GameState.dialogue_open:
+		return
+	if event is InputEventMouseButton and event.pressed:
+		if current_choices.size() == 1:
+			call(str(current_choices[0].fn))
+			get_viewport().set_input_as_handled()
+	elif event is InputEventScreenTouch and event.pressed:
+		if current_choices.size() == 1:
+			call(str(current_choices[0].fn))
+			get_viewport().set_input_as_handled()
 
 
 func _close_dialog() -> void:
 	GameState.dialogue_open = false
 	dialog_layer.visible = false
+	if touch_ui:
+		touch_ui.call("enable_for_game")
 
 
 func _try_finish() -> void:

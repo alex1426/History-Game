@@ -123,8 +123,24 @@ func _on_gui_button(pos: Vector2) -> bool:
 	return false
 
 
+func _process(_delta: float) -> void:
+	var freeze := GameState.dialogue_open or GameState.notebook_open or GameState.at_title or GameState.ended
+	if hint:
+		hint.visible = visible and not freeze
+	if btn_hablar:
+		btn_hablar.visible = visible and not freeze
+	if btn_notas:
+		btn_notas.visible = visible and not freeze
+	if btn_shoot:
+		btn_shoot.visible = visible and not freeze and bool(GameState.current().get("combat", false))
+	if freeze and held_joy:
+		_stop()
+
+
 func _input(event: InputEvent) -> void:
-	if not visible or GameState.at_title or GameState.notebook_open or GameState.ended:
+	if not visible or GameState.at_title or GameState.notebook_open or GameState.ended or GameState.dialogue_open:
+		if held_joy:
+			_stop()
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
