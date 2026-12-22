@@ -30,7 +30,7 @@ func _ready() -> void:
 	knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(knob)
 	hint = Label.new()
-	hint.text = "Tocá y arrastrá en el mapa para caminar · tocá a alguien para hablar"
+	hint.text = "Arrastrá el mapa para caminar"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 16)
 	hint.add_theme_color_override("font_color", Color(1, 0.92, 0.7))
@@ -72,8 +72,8 @@ func disable() -> void:
 func layout_in(r: Rect2) -> void:
 	var fs := clampf(r.size.x / 42.0, 15.0, 22.0)
 	hint.add_theme_font_size_override("font_size", int(fs))
-	hint.position = Vector2(r.position.x + 12, r.end.y - 40)
-	hint.size = Vector2(r.size.x - 280, 36)
+	hint.position = Vector2(r.position.x + 12, r.end.y - 108)
+	hint.size = Vector2(r.size.x - 300, 36)
 	var x := r.end.x - 148
 	var y := r.end.y - 64
 	btn_notas.position = Vector2(x, y)

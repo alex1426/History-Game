@@ -496,7 +496,7 @@ func _build_hud() -> void:
 	_style_label(hud_notes, 15)
 	layer.add_child(hud_notes)
 	menu_btn = Button.new()
-	menu_btn.text = "Salir al menú"
+	menu_btn.text = "Menú"
 	menu_btn.position = Vector2(1090, 8)
 	menu_btn.size = Vector2(174, 36)
 	menu_btn.pressed.connect(_to_menu)
@@ -567,11 +567,12 @@ func _layout_hud() -> void:
 		hud_ammo.position = r.position + Vector2(r.size.x * 0.42, 10)
 		hud_ammo.add_theme_font_size_override("font_size", int(fs - 2))
 	if hud_notes:
-		hud_notes.position = r.position + Vector2(r.size.x - 380, 10)
+		hud_notes.position = r.position + Vector2(r.size.x - 220, 10)
+		hud_notes.size = Vector2(108, 32)
 		hud_notes.add_theme_font_size_override("font_size", int(fs - 2))
 	if menu_btn:
-		menu_btn.position = r.position + Vector2(r.size.x - 186, 8)
-		menu_btn.size = Vector2(174, 36)
+		menu_btn.position = r.position + Vector2(r.size.x - 108, 8)
+		menu_btn.size = Vector2(96, 36)
 	if hud_missions_bg:
 		hud_missions_bg.position = r.position + Vector2(12, 58)
 		hud_missions_bg.size = Vector2(minf(320, r.size.x * 0.38), 200)
@@ -587,6 +588,7 @@ func _layout_hud() -> void:
 	_layout_dialog()
 	_layout_notebook()
 	_layout_orient()
+	_layout_end()
 	if touch_ui and touch_ui.has_method("layout_in"):
 		touch_ui.layout_in(r)
 
@@ -794,24 +796,63 @@ func _on_notebook_dim_gui(event: InputEvent) -> void:
 
 func _build_end() -> void:
 	end_layer = CanvasLayer.new()
-	end_layer.layer = 40
+	end_layer.layer = 240
 	end_layer.visible = false
 	add_child(end_layer)
+	var root := Control.new()
+	root.name = "Root"
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	end_layer.add_child(root)
 	var dim := ColorRect.new()
 	dim.name = "Dim"
-	dim.color = Color(0.02, 0.02, 0.02, 0.94)
-	dim.size = Vector2(1280, 720)
-	end_layer.add_child(dim)
+	dim.color = Color(0.04, 0.04, 0.05, 0.97)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(dim)
 	end_text = RichTextLabel.new()
-	end_text.position = Vector2(120, 60)
-	end_text.size = Vector2(1040, 360)
+	end_text.name = "Story"
 	end_text.bbcode_enabled = true
-	end_layer.add_child(end_text)
+	end_text.scroll_active = true
+	end_text.mouse_filter = Control.MOUSE_FILTER_STOP
+	end_text.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	end_text.anchor_left = 0.0
+	end_text.anchor_right = 1.0
+	end_text.offset_left = 24
+	end_text.offset_right = -24
+	end_text.offset_top = 20
+	end_text.offset_bottom = 200
+	root.add_child(end_text)
 	var qbox := VBoxContainer.new()
 	qbox.name = "Quiz"
-	qbox.position = Vector2(120, 430)
-	qbox.size = Vector2(1000, 250)
-	end_layer.add_child(qbox)
+	qbox.add_theme_constant_override("separation", 12)
+	qbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	qbox.anchor_left = 0.0
+	qbox.anchor_right = 1.0
+	qbox.anchor_top = 0.0
+	qbox.anchor_bottom = 1.0
+	qbox.offset_left = 24
+	qbox.offset_right = -24
+	qbox.offset_top = 210
+	qbox.offset_bottom = -24
+	root.add_child(qbox)
+
+
+func _layout_end() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	if end_text:
+		end_text.offset_left = 24
+		end_text.offset_right = -24
+		end_text.offset_top = 16
+		end_text.offset_bottom = minf(vs.y * 0.32, 220)
+		end_text.add_theme_font_size_override("normal_font_size", int(clampf(vs.x / 32.0, 18, 26)))
+		end_text.add_theme_font_size_override("bold_font_size", int(clampf(vs.x / 26.0, 22, 32)))
+	var box := end_layer.get_node_or_null("Root/Quiz") as VBoxContainer
+	if box:
+		box.offset_left = 24
+		box.offset_right = -24
+		box.offset_top = minf(vs.y * 0.32, 220) + 8
+		box.offset_bottom = -20
 
 
 func _draw_mira(root: Node2D) -> void:
@@ -980,9 +1021,15 @@ func _process(_delta: float) -> void:
 	if hud_obj:
 		hud_obj.visible = not GameState.dialogue_open and not GameState.ended
 	if hud_hint:
-		hud_hint.visible = not GameState.dialogue_open
+		hud_hint.visible = not GameState.dialogue_open and not GameState.ended and not DisplayServer.is_touchscreen_available()
+	if hud_layer:
+		hud_layer.visible = not GameState.ended and not GameState.at_title
+	if GameState.ended and touch_ui and touch_ui.has_method("disable"):
+		touch_ui.disable()
 	if GameState.notebook_open:
 		_layout_notebook()
+	if GameState.ended:
+		_layout_end()
 	var armed: bool = bool(_ch().get("combat", false))
 	if mira:
 		var show_mira := armed and not GameState.dialogue_open and not GameState.notebook_open and not GameState.ended and not DisplayServer.is_touchscreen_available()
@@ -1254,6 +1301,11 @@ func _try_finish() -> void:
 
 func _on_ended(kind: String) -> void:
 	end_layer.visible = true
+	if hud_layer:
+		hud_layer.visible = false
+	if touch_ui and touch_ui.has_method("disable"):
+		touch_ui.disable()
+	_layout_end()
 	var ch := _ch()
 	var story := ""
 	match kind:
@@ -1272,11 +1324,25 @@ func _on_ended(kind: String) -> void:
 		_show_quiz()
 
 
+func _quiz_box() -> VBoxContainer:
+	return end_layer.get_node("Root/Quiz") as VBoxContainer
+
+
+func _style_quiz_btn(b: Button) -> void:
+	b.custom_minimum_size = Vector2(200, 64)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.add_theme_font_size_override("font_size", 20)
+	b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	b.focus_mode = Control.FOCUS_NONE
+
+
 func _show_retry() -> void:
 	_clear_quiz()
-	var box: VBoxContainer = end_layer.get_node("Quiz")
+	var box := _quiz_box()
 	var b := Button.new()
 	b.text = "Reintentar este año"
+	_style_quiz_btn(b)
 	b.pressed.connect(_retry)
 	box.add_child(b)
 
@@ -1414,23 +1480,29 @@ func _build_touch() -> void:
 
 
 func _clear_quiz() -> void:
-	var box: VBoxContainer = end_layer.get_node("Quiz")
+	var box := _quiz_box()
+	if box == null:
+		return
 	for c in box.get_children():
 		c.queue_free()
 
 
 func _show_quiz() -> void:
 	_clear_quiz()
-	var box: VBoxContainer = end_layer.get_node("Quiz")
+	var box := _quiz_box()
+	if box == null:
+		return
 	var quiz: Array = _ch().get("quiz", [])
 	if quiz_index >= quiz.size():
 		var done := Label.new()
 		done.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		done.add_theme_font_size_override("font_size", 22)
 		if quiz_correct < quiz.size():
 			done.text = "Aprendizaje incompleto: %d / %d. Tenés que responder bien todas las preguntas para pasar de año." % [quiz_correct, quiz.size()]
 			box.add_child(done)
 			var again := Button.new()
 			again.text = "Reintentar preguntas"
+			_style_quiz_btn(again)
 			again.pressed.connect(_retry_quiz)
 			box.add_child(again)
 		else:
@@ -1443,16 +1515,21 @@ func _show_quiz() -> void:
 			else:
 				b.text = "Siguiente año →"
 				b.pressed.connect(_advance)
+			_style_quiz_btn(b)
 			box.add_child(b)
 		return
 	var item: Dictionary = quiz[quiz_index]
 	var q := Label.new()
 	q.text = str(item.q)
+	q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	q.add_theme_font_size_override("font_size", 24)
+	q.add_theme_color_override("font_color", Color(0.98, 0.9, 0.7))
 	box.add_child(q)
 	var opts: Array = item.opts
 	for i in opts.size():
 		var b := Button.new()
 		b.text = str(opts[i])
+		_style_quiz_btn(b)
 		b.pressed.connect(_answer.bind(i))
 		box.add_child(b)
 

@@ -10,7 +10,7 @@ if (!h.includes("no-store")) {
 h = h.replace("<title>Memoria de Fuego</title>", "<title>Memoria de Fuego v" + v + "</title>");
 const fsBtn = `
 <style>
-#mdf-fs{position:fixed;z-index:2147483647;top:8px;right:8px;padding:8px 12px;font:14px/1.2 sans-serif;background:#1a1814;color:#f0d070;border:1px solid #c9a24a;border-radius:6px;}
+#mdf-fs{position:fixed;z-index:2147483647;left:8px;bottom:8px;padding:8px 12px;font:14px/1.2 sans-serif;background:#1a1814;color:#f0d070;border:1px solid #c9a24a;border-radius:6px;}
 #mdf-fs:active{background:#3a3428;}
 </style>
 <button id="mdf-fs" type="button">Pantalla completa</button>
