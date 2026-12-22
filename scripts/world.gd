@@ -589,22 +589,24 @@ func _layout_hud() -> void:
 
 func _build_dialog() -> void:
 	dialog_layer = CanvasLayer.new()
-	dialog_layer.layer = 85
+	dialog_layer.layer = 200
 	dialog_layer.visible = false
 	add_child(dialog_layer)
 	dialog_dim = ColorRect.new()
-	dialog_dim.color = Color(0, 0, 0, 0.45)
+	dialog_dim.color = Color(0, 0, 0, 0.55)
 	dialog_dim.size = Vector2(1280, 720)
 	dialog_dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	dialog_dim.gui_input.connect(_on_dialog_dim_gui)
 	dialog_layer.add_child(dialog_dim)
 	dialog_panel = ColorRect.new()
-	dialog_panel.color = Color(0.1, 0.09, 0.08, 0.95)
+	dialog_panel.color = Color(0.1, 0.09, 0.08, 0.97)
 	dialog_panel.position = Vector2(140, 340)
 	dialog_panel.size = Vector2(1000, 340)
+	dialog_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	dialog_layer.add_child(dialog_panel)
 	dialog_title = Label.new()
 	dialog_title.position = Vector2(170, 355)
+	dialog_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dialog_title.add_theme_font_size_override("font_size", 22)
 	dialog_title.add_theme_color_override("font_color", Color(0.95, 0.78, 0.4))
 	dialog_layer.add_child(dialog_title)
@@ -612,10 +614,13 @@ func _build_dialog() -> void:
 	dialog_text.position = Vector2(170, 395)
 	dialog_text.size = Vector2(940, 160)
 	dialog_text.bbcode_enabled = true
+	dialog_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dialog_text.scroll_active = false
 	dialog_layer.add_child(dialog_text)
 	choices_box = VBoxContainer.new()
 	choices_box.position = Vector2(170, 560)
 	choices_box.size = Vector2(900, 100)
+	choices_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	dialog_layer.add_child(choices_box)
 
 
@@ -635,11 +640,12 @@ func _layout_dialog() -> void:
 		dialog_title.add_theme_font_size_override("font_size", int(fs + 4))
 	if dialog_text and dialog_panel:
 		dialog_text.position = dialog_panel.position + Vector2(16, 44)
-		dialog_text.size = Vector2(dialog_panel.size.x - 32, dialog_panel.size.y - 110)
+		dialog_text.size = Vector2(dialog_panel.size.x - 32, dialog_panel.size.y - 130)
 		dialog_text.add_theme_font_size_override("normal_font_size", int(fs))
 	if choices_box and dialog_panel:
-		choices_box.position = dialog_panel.position + Vector2(16, dialog_panel.size.y - 72)
-		choices_box.size = Vector2(dialog_panel.size.x - 32, 64)
+		choices_box.position = dialog_panel.position + Vector2(16, dialog_panel.size.y - 88)
+		choices_box.size = Vector2(dialog_panel.size.x - 32, 80)
+		choices_box.z_index = 8
 
 
 func _layout_orient() -> void:
@@ -903,6 +909,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
+	if hud_missions_bg:
+		hud_missions_bg.visible = not GameState.dialogue_open and not GameState.ended
+	if hud_obj:
+		hud_obj.visible = not GameState.dialogue_open and not GameState.ended
+	if hud_hint:
+		hud_hint.visible = not GameState.dialogue_open
 	var armed: bool = bool(_ch().get("combat", false))
 	if mira:
 		var show_mira := armed and not GameState.dialogue_open and not GameState.notebook_open and not GameState.ended and not DisplayServer.is_touchscreen_available()
@@ -1108,7 +1120,10 @@ func _open_dialog(title: String, body: String, choices: Array, sfx_id: String = 
 	elif sfx_id != "" and sfx_id != "radio" and sfx_id != "papel":
 		Sfx.play(sfx_id, -12.0)
 	GameState.dialogue_open = true
+	GameState.touch_move = Vector2.ZERO
 	dialog_layer.visible = true
+	if touch_ui and touch_ui.has_method("set_blocked"):
+		touch_ui.set_blocked(true)
 	dialog_title.text = title
 	dialog_text.text = body
 	for c in choices_box.get_children():
@@ -1117,28 +1132,41 @@ func _open_dialog(title: String, body: String, choices: Array, sfx_id: String = 
 	for i in choices.size():
 		var b := Button.new()
 		b.text = str(i + 1) + ". " + choices[i].text
-		b.custom_minimum_size = Vector2(280, 56)
-		b.add_theme_font_size_override("font_size", 20)
-		b.pressed.connect(Callable(self, str(choices[i].fn)))
+		b.custom_minimum_size = Vector2(280, 72)
+		b.add_theme_font_size_override("font_size", 22)
+		b.mouse_filter = Control.MOUSE_FILTER_STOP
+		b.focus_mode = Control.FOCUS_NONE
+		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+		var fn_name := str(choices[i].fn)
+		b.button_down.connect(_pick_choice.bind(fn_name))
 		choices_box.add_child(b)
+
+
+func _pick_choice(fn_name: String) -> void:
+	if not GameState.dialogue_open:
+		return
+	if has_method(fn_name):
+		call(fn_name)
 
 
 func _on_dialog_dim_gui(event: InputEvent) -> void:
 	if not GameState.dialogue_open:
 		return
-	if event is InputEventMouseButton and event.pressed:
-		if current_choices.size() == 1:
-			call(str(current_choices[0].fn))
-			get_viewport().set_input_as_handled()
+	var tap := false
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		tap = true
 	elif event is InputEventScreenTouch and event.pressed:
-		if current_choices.size() == 1:
-			call(str(current_choices[0].fn))
-			get_viewport().set_input_as_handled()
+		tap = true
+	if tap and current_choices.size() == 1:
+		_pick_choice(str(current_choices[0].fn))
 
 
 func _close_dialog() -> void:
 	GameState.dialogue_open = false
+	GameState.touch_move = Vector2.ZERO
 	dialog_layer.visible = false
+	if touch_ui and touch_ui.has_method("set_blocked"):
+		touch_ui.set_blocked(false)
 	if touch_ui:
 		touch_ui.call("enable_for_game")
 

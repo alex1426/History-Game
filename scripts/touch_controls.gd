@@ -57,12 +57,19 @@ func _chip(t: String) -> Button:
 
 func enable_for_game() -> void:
 	visible = true
+	set_process_input(not GameState.dialogue_open)
 	_refresh_combat()
+
+
+func set_blocked(blocked: bool) -> void:
+	set_process_input(not blocked)
+	_stop(false)
 
 
 func disable() -> void:
 	visible = false
-	_stop()
+	set_process_input(false)
+	_stop(false)
 
 
 func layout_in(r: Rect2) -> void:
@@ -133,14 +140,21 @@ func _process(_delta: float) -> void:
 		btn_notas.visible = visible and not freeze
 	if btn_shoot:
 		btn_shoot.visible = visible and not freeze and bool(GameState.current().get("combat", false))
-	if freeze and held_joy:
-		_stop()
+	if btn_full:
+		btn_full.visible = visible and not GameState.dialogue_open and not GameState.at_title
+	if freeze:
+		set_process_input(false)
+		if held_joy:
+			_stop(false)
+		GameState.touch_move = Vector2.ZERO
+		return
+	set_process_input(true)
 
 
 func _input(event: InputEvent) -> void:
 	if not visible or GameState.at_title or GameState.notebook_open or GameState.ended or GameState.dialogue_open:
-		if held_joy:
-			_stop()
+		_stop(false)
+		GameState.touch_move = Vector2.ZERO
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
@@ -149,7 +163,7 @@ func _input(event: InputEvent) -> void:
 			_start(event.position, event.index)
 			get_viewport().set_input_as_handled()
 		elif event.index == joy_index:
-			_stop()
+			_stop(true)
 	elif event is InputEventScreenDrag and event.index == joy_index:
 		_move(event.position)
 		get_viewport().set_input_as_handled()
@@ -158,7 +172,7 @@ func _input(event: InputEvent) -> void:
 			_start(event.position, 0)
 			get_viewport().set_input_as_handled()
 		elif not event.pressed and held_joy:
-			_stop()
+			_stop(true)
 	elif event is InputEventMouseMotion and held_joy and DisplayServer.is_touchscreen_available():
 		_move(event.position)
 
@@ -184,8 +198,8 @@ func _move(pos: Vector2) -> void:
 	knob.position = joy_origin + d - Vector2(24, 24)
 
 
-func _stop() -> void:
-	var tap := max_drag < 22.0
+func _stop(allow_tap := false) -> void:
+	var tap := allow_tap and max_drag < 22.0
 	held_joy = false
 	joy_index = -1
 	max_drag = 0.0
