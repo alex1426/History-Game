@@ -1,38 +1,83 @@
 extends CanvasLayer
 
-var held := {"l": false, "r": false, "u": false, "d": false}
-var pad: Control
-var knob: ColorRect
-var pad_center := Vector2.ZERO
+## Joystick flotante: el palo aparece bajo el dedo sobre el mapa.
+
+var held_joy := false
+var joy_origin := Vector2.ZERO
 var joy_index := -1
-var mouse_held := false
-const PAD_R := 88.0
-var btn_shoot: Button
-var btn_sprint: Button
+var max_drag := 0.0
+var ring: ColorRect
+var knob: ColorRect
 var btn_hablar: Button
 var btn_notas: Button
-var arrows: Dictionary = {}
+var btn_shoot: Button
+var btn_full: Button
+var hint: Label
+const R := 70.0
 
 func _ready() -> void:
 	layer = 70
 	visible = false
-	_build()
-	get_viewport().size_changed.connect(_layout)
-	_layout()
+	ring = ColorRect.new()
+	ring.color = Color(1, 1, 1, 0.18)
+	ring.size = Vector2(R * 2.0, R * 2.0)
+	ring.visible = false
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(ring)
+	knob = ColorRect.new()
+	knob.color = Color(0.98, 0.82, 0.3, 0.95)
+	knob.size = Vector2(48, 48)
+	knob.visible = false
+	knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(knob)
+	hint = Label.new()
+	hint.text = "Tocá y arrastrá en el mapa para caminar · tocá a alguien para hablar"
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.add_theme_font_size_override("font_size", 16)
+	hint.add_theme_color_override("font_color", Color(1, 0.92, 0.7))
+	hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1))
+	add_child(hint)
+	btn_hablar = _chip("Hablar")
+	btn_hablar.pressed.connect(_press_e)
+	btn_notas = _chip("Notas")
+	btn_notas.pressed.connect(_press_n)
+	btn_shoot = _chip("Disparar")
+	btn_shoot.pressed.connect(_press_shoot)
+	btn_full = _chip("Pantalla completa")
+	btn_full.pressed.connect(_fullscreen)
+
+
+func _chip(t: String) -> Button:
+	var b := Button.new()
+	b.text = t
+	b.custom_minimum_size = Vector2(132, 52)
+	add_child(b)
+	return b
 
 
 func enable_for_game() -> void:
 	visible = true
 	_refresh_combat()
-	_layout()
 
 
 func disable() -> void:
 	visible = false
-	GameState.touch_sprint = false
-	_stop_stick()
-	held = {"l": false, "r": false, "u": false, "d": false}
-	_apply_arrows()
+	_stop()
+
+
+func layout_in(r: Rect2) -> void:
+	var fs := clampf(r.size.x / 42.0, 15.0, 22.0)
+	hint.add_theme_font_size_override("font_size", int(fs))
+	hint.position = Vector2(r.position.x + 12, r.end.y - 40)
+	hint.size = Vector2(r.size.x - 280, 36)
+	var x := r.end.x - 148
+	var y := r.end.y - 64
+	btn_notas.position = Vector2(x, y)
+	btn_hablar.position = Vector2(x - 140, y)
+	btn_shoot.position = Vector2(x, y - 60)
+	btn_full.position = Vector2(r.position.x + 12, r.position.y + 56)
+	btn_full.size = Vector2(200, 44)
+	_refresh_combat()
 
 
 func _refresh_combat() -> void:
@@ -40,94 +85,8 @@ func _refresh_combat() -> void:
 		btn_shoot.visible = bool(GameState.current().get("combat", false))
 
 
-func _build() -> void:
-	pad = Control.new()
-	pad.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(pad)
-	var ring := ColorRect.new()
-	ring.color = Color(0.05, 0.05, 0.07, 0.75)
-	ring.size = Vector2(PAD_R * 2.0, PAD_R * 2.0)
-	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.add_child(ring)
-	var ring2 := ColorRect.new()
-	ring2.color = Color(0.95, 0.78, 0.28, 0.35)
-	ring2.position = Vector2(6, 6)
-	ring2.size = Vector2(PAD_R * 2.0 - 12.0, PAD_R * 2.0 - 12.0)
-	ring2.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.add_child(ring2)
-	knob = ColorRect.new()
-	knob.color = Color(0.98, 0.82, 0.28, 1.0)
-	knob.size = Vector2(64, 64)
-	knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pad.add_child(knob)
-	var cap := Label.new()
-	cap.name = "MoverLab"
-	cap.text = "ARRASTRÁ PARA MOVER"
-	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cap.add_theme_font_size_override("font_size", 15)
-	cap.add_theme_color_override("font_color", Color(1, 0.9, 0.45))
-	cap.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1))
-	add_child(cap)
-	arrows["u"] = _dir_btn("↑", "u")
-	arrows["l"] = _dir_btn("←", "l")
-	arrows["d"] = _dir_btn("↓", "d")
-	arrows["r"] = _dir_btn("→", "r")
-	btn_sprint = _act("Correr")
-	btn_sprint.button_down.connect(func(): GameState.touch_sprint = true)
-	btn_sprint.button_up.connect(func(): GameState.touch_sprint = false)
-	btn_hablar = _act("Hablar")
-	btn_hablar.pressed.connect(_press_e)
-	btn_notas = _act("Notas")
-	btn_notas.pressed.connect(_press_n)
-	btn_shoot = _act("Disparar")
-	btn_shoot.pressed.connect(_press_shoot)
-
-
-func _dir_btn(text: String, key: String) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(72, 72)
-	b.size = Vector2(72, 72)
-	b.add_theme_font_size_override("font_size", 28)
-	b.button_down.connect(func():
-		held[key] = true
-		_apply_arrows()
-	)
-	b.button_up.connect(func():
-		held[key] = false
-		_apply_arrows()
-	)
-	add_child(b)
-	return b
-
-
-func _act(text: String) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.custom_minimum_size = Vector2(100, 88)
-	b.size = Vector2(100, 88)
-	add_child(b)
-	return b
-
-
-func _apply_arrows() -> void:
-	var v := Vector2.ZERO
-	if held["l"]:
-		v.x -= 1.0
-	if held["r"]:
-		v.x += 1.0
-	if held["u"]:
-		v.y -= 1.0
-	if held["d"]:
-		v.y += 1.0
-	if v.length() > 0.1:
-		GameState.touch_move = v.normalized()
-	elif joy_index < 0 and not mouse_held:
-		GameState.touch_move = Vector2.ZERO
-
-
 func _press_e() -> void:
-	if GameState.dialogue_open or GameState.ended:
+	if GameState.ended:
 		return
 	var w := get_parent()
 	if w and w.has_method("_try_interact"):
@@ -135,7 +94,7 @@ func _press_e() -> void:
 
 
 func _press_n() -> void:
-	if GameState.dialogue_open or GameState.ended:
+	if GameState.ended:
 		return
 	GameState.notebook_open = not GameState.notebook_open
 	var w := get_parent()
@@ -151,89 +110,75 @@ func _press_shoot() -> void:
 		w._try_shoot()
 
 
-func _layout() -> void:
-	var vs := get_viewport().get_visible_rect().size
-	var px := 16.0
-	var py := vs.y - 200.0
-	pad.position = Vector2(px, py)
-	pad.size = Vector2(PAD_R * 2.0, PAD_R * 2.0)
-	pad_center = pad.position + Vector2(PAD_R, PAD_R)
-	var lab := get_node_or_null("MoverLab") as Label
-	if lab:
-		lab.position = Vector2(px, py - 28.0)
-		lab.size = Vector2(PAD_R * 2.0, 26)
-	_reset_knob()
-	var ax := px + PAD_R * 2.0 + 18.0
-	var ay := vs.y - 230.0
-	if arrows.has("u"):
-		arrows["u"].position = Vector2(ax + 72, ay)
-		arrows["l"].position = Vector2(ax, ay + 72)
-		arrows["d"].position = Vector2(ax + 72, ay + 72)
-		arrows["r"].position = Vector2(ax + 144, ay + 72)
-	var x := vs.x - 118.0
-	var y := vs.y - 118.0
-	if btn_shoot:
-		btn_shoot.position = Vector2(x, y - 100)
-	if btn_hablar:
-		btn_hablar.position = Vector2(x - 110, y)
-	if btn_notas:
-		btn_notas.position = Vector2(x, y)
-	if btn_sprint:
-		btn_sprint.position = Vector2(ax, ay - 96)
+func _fullscreen() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(function(){});")
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 
 
-func _reset_knob() -> void:
-	if knob:
-		knob.position = Vector2(PAD_R - 32.0, PAD_R - 32.0)
-
-
-func _stop_stick() -> void:
-	joy_index = -1
-	mouse_held = false
-	_reset_knob()
-	_apply_arrows()
-
-
-func _left_zone(pos: Vector2) -> bool:
-	var vs := get_viewport().get_visible_rect().size
-	return pos.x < vs.x * 0.52 and pos.y > vs.y * 0.28
+func _on_gui_button(pos: Vector2) -> bool:
+	for b in [btn_hablar, btn_notas, btn_shoot, btn_full]:
+		if b and b.visible and Rect2(b.position, b.size).has_point(pos):
+			return true
+	return false
 
 
 func _input(event: InputEvent) -> void:
 	if not visible or GameState.at_title or GameState.notebook_open or GameState.ended:
 		return
 	if event is InputEventScreenTouch:
-		_touch(event)
-	elif event is InputEventScreenDrag:
-		if event.index == joy_index:
-			_apply_stick(event.position)
+		if event.pressed:
+			if _on_gui_button(event.position):
+				return
+			_start(event.position, event.index)
 			get_viewport().set_input_as_handled()
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed and _left_zone(event.position):
-			mouse_held = true
-			_apply_stick(event.position)
-			get_viewport().set_input_as_handled()
-		elif not event.pressed and mouse_held:
-			_stop_stick()
-	elif event is InputEventMouseMotion and mouse_held:
-		_apply_stick(event.position)
+		elif event.index == joy_index:
+			_stop()
+	elif event is InputEventScreenDrag and event.index == joy_index:
+		_move(event.position)
 		get_viewport().set_input_as_handled()
-
-
-func _touch(ev: InputEventScreenTouch) -> void:
-	if ev.pressed:
-		if _left_zone(ev.position):
-			joy_index = ev.index
-			_apply_stick(ev.position)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and DisplayServer.is_touchscreen_available():
+		if event.pressed and not _on_gui_button(event.position):
+			_start(event.position, 0)
 			get_viewport().set_input_as_handled()
-	elif ev.index == joy_index:
-		_stop_stick()
+		elif not event.pressed and held_joy:
+			_stop()
+	elif event is InputEventMouseMotion and held_joy and DisplayServer.is_touchscreen_available():
+		_move(event.position)
 
 
-func _apply_stick(pos: Vector2) -> void:
-	var d := pos - pad_center
-	if d.length() > PAD_R:
-		d = d.normalized() * PAD_R
-	GameState.touch_move = d / PAD_R
+func _start(pos: Vector2, idx: int) -> void:
+	held_joy = true
+	joy_index = idx
+	joy_origin = pos
+	ring.visible = true
+	knob.visible = true
+	ring.position = pos - Vector2(R, R)
+	knob.position = pos - Vector2(24, 24)
+	GameState.touch_move = Vector2.ZERO
+	max_drag = 0.0
+
+
+func _move(pos: Vector2) -> void:
+	var d := pos - joy_origin
+	if d.length() > R:
+		d = d.normalized() * R
+	GameState.touch_move = d / R
+	max_drag = maxf(max_drag, d.length())
+	knob.position = joy_origin + d - Vector2(24, 24)
+
+
+func _stop() -> void:
+	var tap := max_drag < 22.0
+	held_joy = false
+	joy_index = -1
+	max_drag = 0.0
+	GameState.touch_move = Vector2.ZERO
+	if ring:
+		ring.visible = false
 	if knob:
-		knob.position = Vector2(PAD_R - 32.0, PAD_R - 32.0) + d
+		knob.visible = false
+	if tap:
+		var w := get_parent()
+		if w and w.has_method("_try_interact"):
+			w._try_interact()

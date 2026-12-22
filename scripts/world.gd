@@ -45,6 +45,10 @@ var title_layer: CanvasLayer
 var title_buttons: VBoxContainer
 var title_help: Panel
 var touch_ui: CanvasLayer
+var hud_missions_bg: ColorRect
+var dialog_dim: ColorRect
+var dialog_panel: ColorRect
+var orient_layer: CanvasLayer
 
 func _ready() -> void:
 	randomize()
@@ -58,6 +62,7 @@ func _ready() -> void:
 	_build_end()
 	_build_title()
 	_build_touch()
+	_build_orient()
 	GameState.hud_changed.connect(_refresh_hud)
 	GameState.notebook_changed.connect(_refresh_notebook)
 	GameState.objectives_changed.connect(_refresh_hud)
@@ -498,11 +503,11 @@ func _build_hud() -> void:
 	mira.z_index = 80
 	layer.add_child(mira)
 	_draw_mira(mira)
-	var panel := ColorRect.new()
-	panel.color = Color(0.04, 0.04, 0.05, 0.82)
-	panel.position = Vector2(16, 64)
-	panel.size = Vector2(300, 200)
-	layer.add_child(panel)
+	hud_missions_bg = ColorRect.new()
+	hud_missions_bg.color = Color(0.04, 0.04, 0.05, 0.82)
+	hud_missions_bg.position = Vector2(16, 64)
+	hud_missions_bg.size = Vector2(300, 200)
+	layer.add_child(hud_missions_bg)
 	hud_obj = RichTextLabel.new()
 	hud_obj.position = Vector2(24, 70)
 	hud_obj.size = Vector2(284, 188)
@@ -528,18 +533,58 @@ func _build_hud() -> void:
 	layer.add_child(hud_safe)
 
 
-func _layout_hud() -> void:
+func _play_rect() -> Rect2:
 	var vs := get_viewport().get_visible_rect().size
+	var want := 16.0 / 9.0
+	var have := vs.x / maxf(vs.y, 1.0)
+	if have > want:
+		var w := vs.y * want
+		return Rect2((vs.x - w) * 0.5, 0.0, w, vs.y)
+	var h := vs.x / want
+	return Rect2(0.0, (vs.y - h) * 0.5, vs.x, h)
+
+
+func _is_portrait() -> bool:
+	var vs := get_viewport().get_visible_rect().size
+	return vs.y > vs.x * 1.08
+
+
+func _layout_hud() -> void:
+	var r := _play_rect()
+	var fs := clampf(r.size.x / 48.0, 16.0, 26.0)
 	if hud_bar:
-		hud_bar.size = Vector2(vs.x, 52)
+		hud_bar.position = r.position
+		hud_bar.size = Vector2(r.size.x, 52)
+	if hud_year:
+		hud_year.position = r.position + Vector2(12, 10)
+		hud_year.add_theme_font_size_override("font_size", int(fs))
+	if combat_hud:
+		combat_hud.position = r.position + Vector2(290, 6)
+	if hud_ammo:
+		hud_ammo.position = r.position + Vector2(r.size.x * 0.42, 10)
+		hud_ammo.add_theme_font_size_override("font_size", int(fs - 2))
+	if hud_notes:
+		hud_notes.position = r.position + Vector2(r.size.x - 380, 10)
+		hud_notes.add_theme_font_size_override("font_size", int(fs - 2))
 	if menu_btn:
-		menu_btn.position = Vector2(vs.x - 190, 8)
+		menu_btn.position = r.position + Vector2(r.size.x - 186, 8)
 		menu_btn.size = Vector2(174, 36)
+	if hud_missions_bg:
+		hud_missions_bg.position = r.position + Vector2(12, 58)
+		hud_missions_bg.size = Vector2(minf(320, r.size.x * 0.38), 200)
+	if hud_obj:
+		hud_obj.position = hud_missions_bg.position + Vector2(8, 6)
+		hud_obj.size = hud_missions_bg.size - Vector2(16, 12)
 	if hud_hint:
-		hud_hint.position = Vector2(16, vs.y - 42)
+		hud_hint.position = r.position + Vector2(12, r.size.y - 36)
+		hud_hint.add_theme_font_size_override("font_size", int(fs - 2))
 	if hud_safe:
-		hud_safe.position = Vector2(vs.x - 560, vs.y - 42)
-		hud_safe.size = Vector2(540, 28)
+		hud_safe.position = r.position + Vector2(r.size.x - 560, r.size.y - 36)
+		hud_safe.add_theme_font_size_override("font_size", int(fs - 2))
+	_layout_dialog()
+	_layout_orient()
+	if touch_ui and touch_ui.has_method("layout_in"):
+		touch_ui.layout_in(r)
 
 
 func _build_dialog() -> void:
@@ -547,15 +592,15 @@ func _build_dialog() -> void:
 	dialog_layer.layer = 20
 	dialog_layer.visible = false
 	add_child(dialog_layer)
-	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.45)
-	dim.size = Vector2(1280, 720)
-	dialog_layer.add_child(dim)
-	var panel := ColorRect.new()
-	panel.color = Color(0.1, 0.09, 0.08, 0.95)
-	panel.position = Vector2(140, 340)
-	panel.size = Vector2(1000, 340)
-	dialog_layer.add_child(panel)
+	dialog_dim = ColorRect.new()
+	dialog_dim.color = Color(0, 0, 0, 0.45)
+	dialog_dim.size = Vector2(1280, 720)
+	dialog_layer.add_child(dialog_dim)
+	dialog_panel = ColorRect.new()
+	dialog_panel.color = Color(0.1, 0.09, 0.08, 0.95)
+	dialog_panel.position = Vector2(140, 340)
+	dialog_panel.size = Vector2(1000, 340)
+	dialog_layer.add_child(dialog_panel)
 	dialog_title = Label.new()
 	dialog_title.position = Vector2(170, 355)
 	dialog_title.add_theme_font_size_override("font_size", 22)
@@ -570,6 +615,93 @@ func _build_dialog() -> void:
 	choices_box.position = Vector2(170, 560)
 	choices_box.size = Vector2(900, 100)
 	dialog_layer.add_child(choices_box)
+
+
+func _layout_dialog() -> void:
+	var r := _play_rect()
+	var fs := clampf(r.size.x / 42.0, 18.0, 28.0)
+	if dialog_dim:
+		dialog_dim.position = r.position
+		dialog_dim.size = r.size
+	if dialog_panel:
+		var pw := minf(r.size.x - 24.0, 920.0)
+		var ph := minf(r.size.y * 0.42, 280.0)
+		dialog_panel.position = Vector2(r.position.x + (r.size.x - pw) * 0.5, r.end.y - ph - 12.0)
+		dialog_panel.size = Vector2(pw, ph)
+	if dialog_title and dialog_panel:
+		dialog_title.position = dialog_panel.position + Vector2(16, 10)
+		dialog_title.add_theme_font_size_override("font_size", int(fs + 4))
+	if dialog_text and dialog_panel:
+		dialog_text.position = dialog_panel.position + Vector2(16, 44)
+		dialog_text.size = Vector2(dialog_panel.size.x - 32, dialog_panel.size.y - 110)
+		dialog_text.add_theme_font_size_override("normal_font_size", int(fs))
+	if choices_box and dialog_panel:
+		choices_box.position = dialog_panel.position + Vector2(16, dialog_panel.size.y - 58)
+		choices_box.size = Vector2(dialog_panel.size.x - 32, 50)
+
+
+func _layout_orient() -> void:
+	if orient_layer == null:
+		return
+	var vs := get_viewport().get_visible_rect().size
+	var portrait := _is_portrait()
+	orient_layer.visible = portrait
+	if not portrait:
+		return
+	var dim := orient_layer.get_node_or_null("Dim") as ColorRect
+	if dim:
+		dim.position = Vector2.ZERO
+		dim.size = vs
+	var lab := orient_layer.get_node_or_null("Lab") as Label
+	if lab:
+		lab.position = Vector2(16, vs.y * 0.22)
+		lab.size = Vector2(vs.x - 32, vs.y * 0.28)
+		lab.add_theme_font_size_override("font_size", int(clampf(vs.x / 14.0, 36, 72)))
+	var b := orient_layer.get_node_or_null("Full") as Button
+	if b:
+		b.size = Vector2(minf(vs.x - 48, 520), 80)
+		b.position = Vector2((vs.x - b.size.x) * 0.5, vs.y * 0.55)
+		b.add_theme_font_size_override("font_size", 26)
+	var tip := orient_layer.get_node_or_null("Tip") as Label
+	if tip:
+		tip.position = Vector2(24, vs.y * 0.68)
+		tip.size = Vector2(vs.x - 48, 120)
+		tip.add_theme_font_size_override("font_size", int(clampf(vs.x / 22.0, 20, 32)))
+
+
+func _go_fullscreen() -> void:
+	Sfx.play("ui", -10.0)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(function(){});")
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+
+
+func _build_orient() -> void:
+	orient_layer = CanvasLayer.new()
+	orient_layer.layer = 120
+	orient_layer.visible = false
+	add_child(orient_layer)
+	var dim := ColorRect.new()
+	dim.name = "Dim"
+	dim.color = Color(0.04, 0.05, 0.07, 0.97)
+	orient_layer.add_child(dim)
+	var lab := Label.new()
+	lab.name = "Lab"
+	lab.text = "Girá el celular\na horizontal ↻"
+	lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lab.add_theme_color_override("font_color", Color(0.98, 0.86, 0.45))
+	orient_layer.add_child(lab)
+	var b := Button.new()
+	b.name = "Full"
+	b.text = "Pantalla completa"
+	b.pressed.connect(_go_fullscreen)
+	orient_layer.add_child(b)
+	var tip := Label.new()
+	tip.name = "Tip"
+	tip.text = "En vertical no se lee. Poné el teléfono de lado."
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.add_theme_color_override("font_color", Color(0.85, 0.82, 0.75))
+	orient_layer.add_child(tip)
 
 
 func _build_notebook() -> void:
@@ -826,6 +958,8 @@ func _find_nearby() -> Node:
 
 
 func _try_interact() -> void:
+	if GameState.dialogue_open or GameState.ended:
+		return
 	var n := _find_nearby()
 	if n == null:
 		return
